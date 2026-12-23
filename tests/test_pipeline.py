@@ -393,3 +393,18 @@ def test_milvus_creates_missing_data_dir(tmp_path):
     assert target.parent.exists(), "连接前应先建好 Milvus 数据目录"
     store.add([Document(content="退换货政策：7 天无理由", source="a.md", chunk_id=0)])
     assert len(store.search("退换货", top_k=1)) == 1
+
+
+def test_gitignore_blocks_all_env_variants():
+    """.env* 变体（含 .env.bak_xxx 备份）必须全部被忽略。
+
+    踩坑记录：2026-12-23 临时备份 .env 为 .env.bak_before_model_switch，
+    而 .gitignore 只写了 `.env` 这一条 —— `git add -A` 会把带真实 Key 的
+    备份文件一起提交，等于公开泄漏。所以必须用 `.env.*` + `!.env.example`。
+    """
+    root = Path(__file__).parent.parent
+    text = (root / ".gitignore").read_text(encoding="utf-8")
+    rules = {line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")}
+    assert ".env" in rules
+    assert ".env.*" in rules, "必须用 .env.* 通配挡住 .env.bak_xxx 等变体"
+    assert "!.env.example" in rules, ".env.example 是模板，需要保留入库"
